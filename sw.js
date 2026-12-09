@@ -1,1 +1,34 @@
-const CACHE='catchvolley-v012'; const FILES=['./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png']; self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))); self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('catchvolley-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))); self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==self.location.origin)return; e.respondWith(fetch(e.request).catch(()=>caches.match(e.request).then(r=>r||(e.request.mode==='navigate'?caches.match('./index.html'):Response.error()))));});
+const CACHE = 'catchvolley-v020';
+const FILES = ['./index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+
+self.addEventListener('install', event => {
+  const requests = FILES.map(path => new Request(new URL(path, self.registration.scope), {cache:'reload'}));
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll(requests);
+    const page = await cache.match(requests[0]);
+    if (!(await page.text()).includes('<meta name="catchvolley-version" content="0.2">')) {
+      await caches.delete(CACHE);
+      throw new Error('Ver.0.2 の index.html が配信されていません');
+    }
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.delete('catchvolley-v012').then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  const scope = self.registration.scope;
+  if (request.method !== 'GET' || !url.href.startsWith(scope)) return;
+  const home = request.mode === 'navigate' && [scope, new URL('index.html', scope).href].includes(url.origin + url.pathname);
+  const asset = FILES.find(path => new URL(path, scope).href === url.origin + url.pathname);
+  if (!home && !asset) return;
+  // Use the installed files together so an incomplete deployment cannot replace the offline copy.
+  event.respondWith(caches.open(CACHE).then(cache =>
+    cache.match(new URL(home ? 'index.html' : asset, scope)).then(response => response || fetch(request))));
+});
+
