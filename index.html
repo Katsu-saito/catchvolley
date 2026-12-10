@@ -1,5 +1,5 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#173449"><link rel="apple-touch-icon" href="icon-192.png"><meta name="catchvolley-version" content="0.2.2"><title>キャッチバレー記録 v0.2.2</title><style> *{box-sizing:border-box}body{font:16px system-ui;background:#eef3f5;color:#173449;margin:0}header,main{padding:14px}header{background:#173449;color:white}button,input,select{font:inherit;padding:10px;border:1px solid #b4c6ce;border-radius:8px}button{background:white;cursor:pointer;min-height:44px}button.on{background:#176b65;color:white}section{background:white;border-radius:12px;padding:12px;margin-bottom:12px}nav,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.layout{display:grid;grid-template-columns:1fr 1fr;gap:12px}.court{background:#e8d4b4;padding:5px;border-radius:8px}.line{display:flex;gap:4px;margin:4px}.line button{flex:1;min-width:0;min-height:54px;padding:5px}.net{text-align:center;background:#354c59;color:white;padding:4px}.score{font-size:36px;font-weight:bold;text-align:center}table{border-collapse:collapse;width:100%}td,th{padding:6px;border-bottom:1px solid #ddd;text-align:left}td input{width:100%}small{color:#526b78} details{margin-top:12px}summary{padding:10px 0;cursor:pointer}button:disabled:not(.on){opacity:.55}button.on small{color:inherit}.score{overflow-wrap:anywhere} @media(max-width:650px){.layout{grid-template-columns:1fr}}</style><header><b>9人制 キャッチバレーボール｜Ver.0.2.2</b><nav><button onclick="openSetup()">選手・設定</button><button onclick="page='match';render()">試合記録</button><button onclick="page='stats';render()">集計・出力</button></nav><small id="storageWarning" hidden style="color:white">端末保存不可：終了前にJSONバックアップを保存してください。</small></header><main id="app"><section><h2>アプリ起動確認</h2><p>この表示が消えない場合、JavaScriptが実行されていません。HTMLプレビューではなく、Webサーバー上のページをSafariで開いてください。</p></section></main><script>
-const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fresh=()=>({names:Array.from({length:15},(_,i)=>i<9?'選手'+(i+1):''),nums:Array.from({length:15},(_,i)=>i+1),active:[0,1,2,3,4,5,6,7,8],order:[0,1,2,3,4,5,6,7,8],own:'3-3-3',opp:'3-3-3',team:'自チーム',enemy:'相手チーム',score:[0,0],set:1,rally:1,server:0,side:0,logs:[],history:[],sets:[]});let s;try{s=JSON.parse(localStorage.cv01)||fresh()}catch{s=fresh()}let page=s.flight?'match':'setup';function save(){try{localStorage.cv01=JSON.stringify(s)}catch{document.getElementById("storageWarning").hidden=false}}function change(k,v){s[k]=v;save()}function snap(){s.history.push(JSON.stringify({...s,history:[]}))}function commit(){save();render()}function undo(){if(!s.history.length)return;let h=s.history;let prev=JSON.parse(h.pop());s={...prev,history:h};if(s.flight)page='match';commit()}function btn(t,js,on=false){return `<button class="${on?'on':''}" onclick="${js}">${esc(t)}</button>`}function rows(f){return f.split('-').map(Number)}function formation(k){return ['3-3-3','4-3-2'].map(f=>btn(f,`change('${k}','${f}');render()`,s[k]===f)).join(' ')}function sub(){if(s.flight)return;let out=Number($('out').value),inc=Number($('inc').value || NaN);if(!s.active.includes(out)||!s.names[inc]||s.active.includes(inc))return alert('登録済みの控え選手を選択');snap();s.active=s.active.map(v=>v===out?inc:v);s.order=s.order.map(v=>v===out?inc:v);s.logs.push({type:'sub',set:s.set,rally:s.rally,score:s.score.join('-'),out,inc});commit()}function download(name,data,type){let u=URL.createObjectURL(new Blob([data],{type})),el=document.createElement('a');el.href=u;el.download=name;el.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}function csv(name,rows){download(name,'\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n'),'text/csv;charset=utf-8')}const actions=['サーブ','レシーブ','アタック','パス','パス捕球'];const heads=['背番号','選手名',...actions.flatMap(v=>[v+'試行',v+'成功',v+'成功率',v+'直接得点'])];function exportLogs(){csv('ラリー記録.csv',[['種別','セット','ラリー','得点','チーム','選手ID','プレー','結果','配置','位置','X','Y','得点側','交代前','交代後','出発位置','到達側','到達選手','終了理由','記録時の選手'],...s.logs.map(l=>[l.type,l.set,l.rally,l.score,l.side,l.player==null?'':s.nums[l.player],l.action,l.result,l.formation,l.zone,l.x,l.y,l.winner,l.out==null?'':s.nums[l.out],l.inc==null?'':s.nums[l.inc],l.position,l.toSide,l.toLabel,l.reason,l.label])])}function render(){view++;let h='';if(page==='setup'){h=`<section><h2>チーム設定</h2>自チーム <input value="${esc(s.team)}" onchange="change('team',this.value)"> 相手 <input value="${esc(s.enemy)}" onchange="change('enemy',this.value)"><p>自チーム ${formation('own')}</p><p>相手 ${formation('opp')}</p>${opponentOrderControls()}<small>選手番号とサーブ順は別管理。位置番号はネット側から左→右の仮設定。</small></section><section><h2>選手登録</h2><table><tr><th>区分</th><th>背番号</th><th>名前</th><th>初期サーブ順</th></tr>`+s.names.map((n,i)=>`<tr><td>${i<9?'先発':'控え'} ${i<9?i+1:i-8}</td><td><input type="number" value="${esc(s.nums[i])}" onchange="s.nums[${i}]=this.value;save()"></td><td><input value="${esc(n)}" onchange="s.names[${i}]=this.value;save()"></td><td>${s.active.includes(i)?`<select aria-label="サーブ順" onchange="let j=s.order.indexOf(${i}),k=Number(this.value);[s.order[j],s.order[k]]=[s.order[k],s.order[j]];commit()">${s.order.map((v,k)=>`<option value="${k}" ${v===i?'selected':''}>${k+1}</option>`).join('')}</select>`:''}</td></tr>`).join('')+`</table>${btn('試合記録へ',"page='match';render()")}</section>`}else if(page==='match'){h=matchView()}else{h=`<section><h2>個人成績</h2><div style="overflow:auto"><table><tr>${heads.map(v=>`<th>${v}</th>`).join('')}</tr>${stats().map(r=>'<tr>'+r.map(v=>`<td>${esc(v)}</td>`).join('')+'</tr>').join('')}</table></div><p>成功には直接得点を含みます。暫定集計として、サーブを相手が捕球できなかった場合もサービスエースに含めます。アタック直後の捕球失敗はアタック直接得点に含めます。</p>${btn('個人成績 CSV',"csv('個人成績.csv',[heads,...stats()])")}${btn('ラリー記録 CSV','exportLogs()')}${btn('JSONバックアップ',"download('試合バックアップ.json',JSON.stringify(s),'application/json')")}</section><section><h2>相手の位置別成績</h2><p>位置番号ごとに集計します。旧版の相手記録はラリー記録 CSV で参照できます。</p><div style="overflow:auto"><table><tr>${["位置",...heads.slice(1)].map(v=>`<th>${esc(v)}</th>`).join("")}</tr>${opponentStats().map(r=>"<tr>"+r.map(v=>`<td>${esc(v)}</td>`).join("")+"</tr>").join("")}</table></div><button onclick="csv('相手位置別成績.csv',[['位置',...heads.slice(1)],...opponentStats()])">相手位置別成績 CSV</button></section><section><h2>コース別集計</h2>${['サーブ','アタック'].map(act=>['3-3-3','4-3-2'].map(f=>`<h3>${act} ${f}</h3><table><tr><th>選手</th>${Array.from({length:9},(_,i)=>`<th>${i+1}</th>`).join('')}</tr>${s.names.map((n,i)=>n?'<tr><td>'+esc(n)+'</td>'+Array.from({length:9},(_,j)=>'<td>'+s.logs.filter(l=>l.player===i&&l.action===act&&l.formation===f&&l.zone===j+1).length+'</td>').join('')+'</tr>':'').join('')}</table>`).join('')).join('')}</section><section>${s.flight?'進行中のラリーを終了または取り消すと次の試合に進めます。':btn('次の試合（選手名を保持）',"if(confirm('記録を消去します。先にバックアップしてください')){let old=s;s=fresh();for(let k of ['names','nums','team','enemy','own','opp','oppOrder'])s[k]=old[k];commit()}")}</section>`} $('app').innerHTML=h}function openSetup(){if(s.flight){alert("進行中のラリーを終了または取り消してください");return}page="setup";render()}
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#173449"><link rel="apple-touch-icon" href="icon-192.png"><meta name="catchvolley-version" content="0.2.3"><title>キャッチバレー記録 v0.2.3</title><style> *{box-sizing:border-box}body{font:16px system-ui;background:#eef3f5;color:#173449;margin:0}header,main{padding:14px}header{background:#173449;color:white}button,input,select{font:inherit;padding:10px;border:1px solid #b4c6ce;border-radius:8px}button{background:white;cursor:pointer;min-height:44px}button.on{background:#176b65;color:white}section{background:white;border-radius:12px;padding:12px;margin-bottom:12px}nav,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.layout{display:grid;grid-template-columns:1fr 1fr;gap:12px}.court{background:#e8d4b4;padding:5px;border-radius:8px}.line{display:flex;gap:4px;margin:4px}.line button{flex:1;min-width:0;min-height:54px;padding:5px}.net{text-align:center;background:#354c59;color:white;padding:4px}.score{font-size:36px;font-weight:bold;text-align:center}table{border-collapse:collapse;width:100%}td,th{padding:6px;border-bottom:1px solid #ddd;text-align:left}td input{width:100%}small{color:#526b78} .match-tools{display:flex;justify-content:flex-end}.reset-match{background:#a22130;border-color:#a22130;color:white}.lineup-player{flex:1;min-width:0;text-align:center;background:white;padding:8px 3px;border-radius:6px;overflow-wrap:anywhere} details{margin-top:12px}summary{padding:10px 0;cursor:pointer}button:disabled:not(.on){opacity:.55}button.on small{color:inherit}.score{overflow-wrap:anywhere} @media(max-width:650px){.layout{grid-template-columns:1fr}}</style><header><b>9人制 キャッチバレーボール｜Ver.0.2.3</b><nav><button onclick="openSetup()">選手・設定</button><button onclick="page='match';render()">試合記録</button><button onclick="page='stats';render()">集計・出力</button></nav><small id="storageWarning" hidden style="color:white">端末保存不可：終了前にJSONバックアップを保存してください。</small></header><main id="app"><section><h2>アプリ起動確認</h2><p>この表示が消えない場合、JavaScriptが実行されていません。HTMLプレビューではなく、Webサーバー上のページをSafariで開いてください。</p></section></main><script>
+const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fresh=()=>({names:Array.from({length:15},(_,i)=>i<9?'選手'+(i+1):''),nums:Array.from({length:15},(_,i)=>i+1),active:[0,1,2,3,4,5,6,7,8],order:[0,1,2,3,4,5,6,7,8],own:'3-3-3',opp:'3-3-3',team:'自チーム',enemy:'相手チーム',score:[0,0],set:1,rally:1,server:0,side:0,logs:[],history:[],sets:[]});let s;try{s=JSON.parse(localStorage.cv01)||fresh()}catch{s=fresh()}let page=s.flight?'match':'setup';function save(){try{localStorage.cv01=JSON.stringify(s)}catch{document.getElementById("storageWarning").hidden=false}}function change(k,v){s[k]=v;save()}function snap(){s.history.push(JSON.stringify({...s,history:[]}))}function commit(){save();render()}function undo(){if(!s.history.length)return;let h=s.history;let prev=JSON.parse(h.pop());s={...prev,history:h};if(s.flight)page='match';commit()}function btn(t,js,on=false){return `<button class="${on?'on':''}" onclick="${js}">${esc(t)}</button>`}function rows(f){return f.split('-').map(Number)}function formation(k){return ['3-3-3','4-3-2'].map(f=>btn(f,`change('${k}','${f}');render()`,s[k]===f)).join(' ')}function sub(){if(s.flight)return;let out=Number($('out').value),inc=Number($('inc').value || NaN);if(!s.active.includes(out)||!s.names[inc]||s.active.includes(inc))return alert('登録済みの控え選手を選択');snap();s.active=s.active.map(v=>v===out?inc:v);s.order=s.order.map(v=>v===out?inc:v);s.logs.push({type:'sub',set:s.set,rally:s.rally,score:s.score.join('-'),out,inc});commit()}function download(name,data,type){let u=URL.createObjectURL(new Blob([data],{type})),el=document.createElement('a');el.href=u;el.download=name;el.click();setTimeout(()=>URL.revokeObjectURL(u),2000)}function csv(name,rows){download(name,'\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n'),'text/csv;charset=utf-8')}const actions=['サーブ','レシーブ','アタック','パス','パス捕球'];const heads=['背番号','選手名',...actions.flatMap(v=>[v+'試行',v+'成功',v+'成功率',v+'直接得点'])];function exportLogs(){csv('ラリー記録.csv',[['種別','セット','ラリー','得点','チーム','選手ID','プレー','結果','配置','位置','X','Y','得点側','交代前','交代後','出発位置','到達側','到達選手','終了理由','記録時の選手'],...s.logs.map(l=>[l.type,l.set,l.rally,l.score,l.side,l.player==null?'':s.nums[l.player],l.action,l.result,l.formation,l.zone,l.x,l.y,l.winner,l.out==null?'':s.nums[l.out],l.inc==null?'':s.nums[l.inc],l.position,l.toSide,l.toLabel,l.reason,l.label])])}function render(){view++;let h='';if(page==='setup'){h=`<div id="own-lineup">${ownLineupDiagram()}</div><section><h2>チーム設定</h2>自チーム <input value="${esc(s.team)}" onchange="change('team',this.value)"> 相手 <input value="${esc(s.enemy)}" onchange="change('enemy',this.value)"><p>自チーム ${formation('own')}</p><p></p><small>選手番号とサーブ順は別管理。位置番号はネット側から左→右の仮設定。</small></section><section><h2>選手登録</h2><table><tr><th>区分</th><th>背番号</th><th>名前</th><th>初期サーブ順</th></tr>`+s.names.map((n,i)=>`<tr><td>${i<9?'先発':'控え'} ${i<9?i+1:i-8}</td><td><input type="number" value="${esc(s.nums[i])}" onchange="s.nums[${i}]=this.value;save();document.getElementById(&quot;own-lineup&quot;).innerHTML=ownLineupDiagram()"></td><td><input value="${esc(n)}" onchange="s.names[${i}]=this.value;save();document.getElementById(&quot;own-lineup&quot;).innerHTML=ownLineupDiagram()"></td><td>${s.active.includes(i)?`<select aria-label="サーブ順" onchange="let j=s.order.indexOf(${i}),k=Number(this.value);[s.order[j],s.order[k]]=[s.order[k],s.order[j]];commit()">${s.order.map((v,k)=>`<option value="${k}" ${v===i?'selected':''}>${k+1}</option>`).join('')}</select>`:''}</td></tr>`).join('')+`</table>${btn('試合記録へ',"page='match';render()")}</section>`}else if(page==='match'){h=matchView()}else{h=`<section><h2>個人成績</h2><div style="overflow:auto"><table><tr>${heads.map(v=>`<th>${v}</th>`).join('')}</tr>${stats().map(r=>'<tr>'+r.map(v=>`<td>${esc(v)}</td>`).join('')+'</tr>').join('')}</table></div><p>成功には直接得点を含みます。暫定集計として、サーブを相手が捕球できなかった場合もサービスエースに含めます。アタック直後の捕球失敗はアタック直接得点に含めます。</p>${btn('個人成績 CSV',"csv('個人成績.csv',[heads,...stats()])")}${btn('ラリー記録 CSV','exportLogs()')}${btn('JSONバックアップ',"download('試合バックアップ.json',JSON.stringify(s),'application/json')")}</section><section><h2>相手の位置別成績</h2><p>位置番号ごとに集計します。旧版の相手記録はラリー記録 CSV で参照できます。</p><div style="overflow:auto"><table><tr>${["位置",...heads.slice(1)].map(v=>`<th>${esc(v)}</th>`).join("")}</tr>${opponentStats().map(r=>"<tr>"+r.map(v=>`<td>${esc(v)}</td>`).join("")+"</tr>").join("")}</table></div><button onclick="csv('相手位置別成績.csv',[['位置',...heads.slice(1)],...opponentStats()])">相手位置別成績 CSV</button></section><section><h2>コース別集計</h2>${['サーブ','アタック'].map(act=>['3-3-3','4-3-2'].map(f=>`<h3>${act} ${f}</h3><table><tr><th>選手</th>${Array.from({length:9},(_,i)=>`<th>${i+1}</th>`).join('')}</tr>${s.names.map((n,i)=>n?'<tr><td>'+esc(n)+'</td>'+Array.from({length:9},(_,j)=>'<td>'+s.logs.filter(l=>l.player===i&&l.action===act&&l.formation===f&&l.zone===j+1).length+'</td>').join('')+'</tr>':'').join('')}</table>`).join('')).join('')}</section><section>${s.flight?'進行中のラリーを終了または取り消すと次の試合に進めます。':btn('次の試合（選手名を保持）',"if(confirm('記録を消去します。先にバックアップしてください')){let old=s;s=fresh();for(let k of ['names','nums','team','enemy','own','opp','oppOrder'])s[k]=old[k];commit()}")}</section>`} $('app').innerHTML=h}function openSetup(){if(s.flight){alert("進行中のラリーを終了または取り消してください");return}page="setup";render()}
 const trail = () => s.flight?.plays ?? [];
 const teamName = side => side ? s.enemy : s.team;
 function actor(side, slot) {
@@ -48,9 +48,21 @@ function receive(f, result) {
 function completedFlight(f) {
   return [play(f.from, f.action, '成功', f.to), receive(f, '成功')];
 }
+function waitingForOpponentServer() {
+  return s.side === 1 && !s.flight && !s.opponentServerSelected;
+}
 let view = 0;
 function move(side, slot, token) {
   if (token !== view) return;
+  if (!s.flight && s.side === 1 && side === 1) {
+    if (!waitingForOpponentServer() && slot === opponentServer()) return;
+    snap();
+    s.oppServer = slot;
+    s.opponentServerSelected = true;
+    commit();
+    return;
+  }
+  if (waitingForOpponentServer()) return;
   const from = holder(), to = actor(side, slot);
   if ((!s.flight && from.side === to.side) || (from.side === to.side && from.zone === to.zone)) return;
   const action = !s.flight ? 'サーブ' : from.side === to.side ? 'パス' : 'アタック';
@@ -66,7 +78,7 @@ function finish(kind, fault, token) {
   let records = [...trail()], responsible, winner;
   switch (kind) {
     case 'サーブ失敗':
-      if (f) return;
+      if (f || waitingForOpponentServer()) return;
       responsible = from.side;
       records.push(play(from, 'サーブ', '失敗', null, kind));
       break;
@@ -115,6 +127,7 @@ function finish(kind, fault, token) {
   s.side = winner;
   s.rally++;
   s.flight = null;
+  s.opponentServerSelected = false;
   commit();
 }
 function correctScore(side, delta, token) {
@@ -139,6 +152,7 @@ function servingHistory() {
   return {last, finalSide};
 }
 function setStartServers(firstSide, last) {
+  s.opponentServerSelected = false;
   const ownIndex = s.order.indexOf(last[0]);
   const order = opponentOrder();
   const opponentIndex = order.indexOf(last[1]);
@@ -162,15 +176,31 @@ function flipServe() {
   if (s.flight || s.rally !== 1 || s.score.some(Boolean)) return;
   snap();
   s.side = 1 - s.side;
+  s.opponentServerSelected = false;
   if (s.set > 1) setStartServers(s.side, servingHistory().last);
 
   commit();
 }
-function setOppServer(slot) {
-  if (s.flight || s.rally !== 1 || s.score.some(Boolean)) return;
-  snap();
-  s.oppServer = slot;
+function resetMatch() {
+  if (!confirm('得点・セット結果・プレー記録・取消履歴を消去します。チーム設定と現在の選手配置は保持します。リセットしますか？')) return;
+  const previous = s;
+  s = fresh();
+  for (const key of ['names', 'nums', 'team', 'enemy', 'own', 'opp', 'oppOrder', 'active', 'order']) {
+    s[key] = previous[key];
+  }
+  showOpponentOrder = false;
   commit();
+}
+function ownLineupDiagram() {
+  let slot = 0;
+  const lines = rows(s.own).map(count => {
+    const players = Array.from({length:count}, () => {
+      const a = actor(0, slot++);
+      return `<div class="lineup-player"><b>${esc(a.label)}</b><br><small>位置 ${a.zone}・サーブ ${s.order.indexOf(a.player) + 1}番目</small></div>`;
+    });
+    return `<div class="line">${players.join('')}</div>`;
+  });
+  return `<section><h2>自チームの配置・サーブ順</h2><div class="net">ネット</div><div class="court">${lines.join('')}</div></section>`;
 }
 function court(f, op) {
   const side = Number(op);
@@ -181,9 +211,11 @@ function court(f, op) {
     for (let i = 0; i < count; i++) {
       const index = slot++;
       const a = actor(side, index);
-      const on = current.side === side && current.zone === a.zone;
+      const pending = waitingForOpponentServer();
+      const on = !pending && current.side === side && current.zone === a.zone;
+      const disabled = s.flight ? on : s.side === 0 ? side === 0 : pending ? side === 0 : on;
       buttons.push('<button class="' + (on ? 'on' : '') + '" ' +
-        (on || (!s.flight && side === s.side) ? 'disabled ' : '') +
+        (disabled ? 'disabled ' : '') +
         'onclick="move(' + side + ',' + index + ',' + view + ')">' + esc(a.label) +
         (op ? '' : '<br><small>位置 ' + a.zone + '</small>') + '</button>');
     }
@@ -205,8 +237,10 @@ function logText(l) {
   if (l.type === 'adjust') return teamName(l.side) + ' 得点修正 ' + l.result;
   return '選手交代';
 }
+let showOpponentOrder = false;
 function matchView() {
   const f = s.flight;
+  const pending = waitingForOpponentServer();
   const atStart = !f && s.rally === 1 && !s.score.some(Boolean);
   const choices = f ? [
     finishButton('捕球失敗（受け手）', '捕球失敗'),
@@ -215,26 +249,27 @@ function matchView() {
     ...(isPass(f) ? [finishButton('今のパス失敗（送り手）', 'パス失敗（送り手・到達時）')] : []),
     finishButton('捕球後のアタック失敗', 'アタック失敗'),
     finishButton('捕球後のパス失敗（送り手）', 'パス失敗（送り手）')
-  ] : [finishButton('サーブ失敗')];
+  ] : pending ? [] : [finishButton('サーブ失敗')];
   return `<section>
+    <div class="match-tools"><button class="reset-match" onclick="resetMatch()">試合記録をリセット</button></div>
     <div class="score">${esc(s.team)} ${s.score[0]} : ${s.score[1]} ${esc(s.enemy)}</div>
-    <div class="row">第${s.set}セット・ラリー${s.rally}｜サーブ ${esc(actorLabel(serverActor()))}
+    <div class="row">第${s.set}セット・ラリー${s.rally}｜${pending ? 'サーブ予定 ' : 'サーブ '}${esc(actorLabel(serverActor()))}
     ${s.history.length ? btn('直前操作取消', 'undo()') : ''}
     ${f ? '' : btn('セット終了', 'nextSet()')}
     ${atStart ? btn('初期サーブ権切替', 'flipServe()') : ''}
-    ${atStart && s.side ? '<label>相手の初期サーブ位置 <select onchange="setOppServer(Number(this.value))">' +
-      Array.from({length:9}, (_, i) => '<option value="' + i + '" ' + (i === opponentServer() ? 'selected' : '') + '>位置 ' + (i + 1) + '</option>').join('') + '</select></label>' : ''}</div>
+    </div>
     </section><div class="layout"><section>
-    <div>${esc(s.enemy)} ${f ? '' : formation('opp')}</div>${court(s.opp,true)}
+    <div class="row">${esc(s.enemy)} ${f ? '' : formation('opp') +
+      `<button aria-expanded="${showOpponentOrder}" onclick="showOpponentOrder=!showOpponentOrder;render()">相手のサーブ順</button>`}</div>${court(s.opp,true)}
     <div class="net">ネット</div>${court(s.own,false)}<div>${esc(s.team)} ${f ? '' : formation('own')}</div>
     </section><section>
-    <p role="status"><b>${f ? esc(actorLabel(f.from) + ' → ' + actorLabel(f.to) + ' ／ ' + f.action) : esc(actorLabel(serverActor()) + ' サーブ待ち')}</b></p>
-    <p>${f ? '次の位置をタップすると捕球成功。同じ側はパス、ネットを越えるとアタック。' : 'サーブの到達位置を相手コートでタップ。'}</p>
+    <p role="status"><b>${f ? esc(actorLabel(f.from) + ' → ' + actorLabel(f.to) + ' ／ ' + f.action) : pending ? '相手サーバーを選択' : esc(actorLabel(serverActor()) + ' サーブ待ち')}</b></p>
+    <p>${f ? '次の位置をタップすると捕球成功。同じ側はパス、ネットを越えるとアタック。' : pending ? '相手コートで実際にサーブする位置をタップ。' : s.side ? '自チームコートでサーブの到達位置をタップ。' : '相手コートでサーブの到達位置をタップ。'}</p>
     <div class="row">${choices.join('')}</div>
     <details><summary>反則したチームを選ぶ</summary><div class="row">
     ${[0,1].map(side => finishButton(teamName(side) + 'の反則 → ' + teamName(1-side) + ' ＋1','反則',side)).join('')}
     </div></details>
-    </section></div><section><h3>直近の記録</h3>
+    </section></div>${!f && showOpponentOrder ? `<section>${opponentOrderControls()}</section>` : ''}<section><h3>直近の記録</h3>
     ${f ? '<p>進行中</p>' + trail().slice(-6).map(l => '<div>' + esc(logText(l)) + '</div>').join('') : ''}
     ${s.logs.slice(-8).reverse().map(l => '<div>' + esc(l.set + 'セット / ' + l.rally + '｜' + logText(l)) + '</div>').join('')}
     </section>

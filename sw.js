@@ -1,4 +1,4 @@
-const CACHE = 'catchvolley-v022';
+const CACHE = 'catchvolley-v023';
 const FILES = ['./index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -7,16 +7,16 @@ self.addEventListener('install', event => {
     const cache = await caches.open(CACHE);
     await cache.addAll(requests);
     const page = await cache.match(requests[0]);
-    if (!(await page.text()).includes('<meta name="catchvolley-version" content="0.2.2">')) {
+    if (!(await page.text()).includes('<meta name="catchvolley-version" content="0.2.3">')) {
       await caches.delete(CACHE);
-      throw new Error('Ver.0.2.2 の index.html が配信されていません');
+      throw new Error('Ver.0.2.3 の index.html が配信されていません');
     }
     await self.skipWaiting();
   })());
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(Promise.all(['catchvolley-v012', 'catchvolley-v020', 'catchvolley-v021'].map(key => caches.delete(key))).then(() => self.clients.claim()));
+  event.waitUntil(Promise.all(['catchvolley-v012', 'catchvolley-v020', 'catchvolley-v021', 'catchvolley-v022'].map(key => caches.delete(key))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', event => {
@@ -31,6 +31,7 @@ self.addEventListener('fetch', event => {
   event.respondWith(caches.open(CACHE).then(cache =>
     cache.match(new URL(home ? 'index.html' : asset, scope)).then(response => response || fetch(request))));
 });
+
 
 
 
